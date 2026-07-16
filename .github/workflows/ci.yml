@@ -1,26 +1,22 @@
-name: Continuous Integration
+name: CI
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [ "master", "main" ]
   pull_request:
-    branches: [ master, main ]
+    branches: [ "master", "main" ]
 
 jobs:
-  contracts-test:
-    name: Build & Test Soroban Contracts
+  contracts:
+    name: Contract Verification
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up Rust
+      - uses: actions/checkout@v4
+      - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.81.0
           targets: wasm32-unknown-unknown
-
-      - name: Cache Cargo Dependencies
+      - name: Cache Cargo build
         uses: actions/cache@v4
         with:
           path: |
@@ -29,71 +25,55 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.toml') }}
-
+          key: ${{ runner.os }}-cargo-ci-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-ci-
       - name: Build Contracts
         run: cargo build --target wasm32-unknown-unknown --release
+      - name: Run Contract Tests
+        run: cargo test --workspace --verbose
 
-      - name: Run Workspace Tests
-        run: |
-          export CARGO_INCREMENTAL=0
-          cargo test
-
-  frontend-build-test:
-    name: Build & Test Frontend
+  frontend:
+    name: Frontend Verification
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
-
-      - name: Install Dependencies
+      - name: Install dependencies
         run: npm ci --legacy-peer-deps
-        working-directory: frontend
-
-      - name: Run Linter & Type Check
-        run: npm run lint || true # Runs linter if defined, otherwise falls back gracefully
-        working-directory: frontend
-
-      - name: Run Vitest Unit Tests
-        run: npm run test -- --run
-        working-directory: frontend
-
-      - name: Verify Production Compilation
+      - name: Run tests
+        run: npm run test
+      - name: Build
         run: npm run build
-        working-directory: frontend
 
   deploy:
     name: Deploy to Netlify
     runs-on: ubuntu-latest
-    needs: [contracts-test, frontend-build-test]
-    # Only run deploy on direct pushes to master or main branches
+    needs: [contracts, frontend]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    defaults:
+      run:
+        working-directory: ./frontend
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
-
-      - name: Install Dependencies
+      - name: Install dependencies
         run: npm ci --legacy-peer-deps
-        working-directory: frontend
-
-      - name: Build Frontend Production Bundle
+      - name: Build Frontend
         run: npm run build
-        working-directory: frontend
-
       - name: Deploy to Netlify
         uses: nwtgck/actions-netlify@v3.0
         with:
