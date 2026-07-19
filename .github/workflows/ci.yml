@@ -15,7 +15,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown
+          targets: wasm32v1-none
       - name: Cache Cargo build
         uses: actions/cache@v4
         with:
@@ -29,7 +29,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-ci-
       - name: Build Contracts
-        run: cargo build --target wasm32-unknown-unknown --release
+        run: |
+          sed -i 's/crate-type = \["rlib"\]/crate-type = \["cdylib", "rlib"\]/g' contracts/campaign/Cargo.toml
+          sed -i 's/crate-type = \["rlib"\]/crate-type = \["cdylib", "rlib"\]/g' contracts/factory/Cargo.toml
+          cargo build --target wasm32v1-none --release
+          sed -i 's/crate-type = \["cdylib", "rlib"\]/crate-type = \["rlib"\]/g' contracts/campaign/Cargo.toml
+          sed -i 's/crate-type = \["cdylib", "rlib"\]/crate-type = \["rlib"\]/g' contracts/factory/Cargo.toml
       - name: Run Contract Tests
         run: cargo test --workspace --verbose
 

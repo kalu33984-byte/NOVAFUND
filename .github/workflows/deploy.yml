@@ -12,7 +12,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown
+          targets: wasm32v1-none
       - name: Cache cargo registry and binaries
         uses: actions/cache@v4
         with:
@@ -33,9 +33,13 @@ jobs:
       # Build standard wasm and optimize it
       - name: Build contracts
         run: |
-          cargo build --target wasm32-unknown-unknown --release
-          stellar contract optimize --wasm target/wasm32-unknown-unknown/release/campaign_contract.wasm
-          stellar contract optimize --wasm target/wasm32-unknown-unknown/release/factory_contract.wasm
+          sed -i 's/crate-type = \["rlib"\]/crate-type = \["cdylib", "rlib"\]/g' contracts/campaign/Cargo.toml
+          sed -i 's/crate-type = \["rlib"\]/crate-type = \["cdylib", "rlib"\]/g' contracts/factory/Cargo.toml
+          cargo build --target wasm32v1-none --release
+          stellar contract optimize --wasm target/wasm32v1-none/release/campaign_contract.wasm
+          stellar contract optimize --wasm target/wasm32v1-none/release/factory_contract.wasm
+          sed -i 's/crate-type = \["cdylib", "rlib"\]/crate-type = \["rlib"\]/g' contracts/campaign/Cargo.toml
+          sed -i 's/crate-type = \["cdylib", "rlib"\]/crate-type = \["rlib"\]/g' contracts/factory/Cargo.toml
       # Deploy the optimized contracts
       - name: Deploy to Testnet
         run: |
@@ -45,14 +49,14 @@ jobs:
           
           echo "Installing Campaign WASM..."
           CAMPAIGN_HASH=$(stellar contract install \
-            --wasm target/wasm32-unknown-unknown/release/campaign_contract.optimized.wasm \
+            --wasm target/wasm32v1-none/release/campaign_contract.optimized.wasm \
             --source deployer \
             --network testnet)
           echo "Campaign WASM Hash: $CAMPAIGN_HASH"
           
           echo "Deploying Factory Contract..."
           FACTORY_ID=$(stellar contract deploy \
-            --wasm target/wasm32-unknown-unknown/release/factory_contract.optimized.wasm \
+            --wasm target/wasm32v1-none/release/factory_contract.optimized.wasm \
             --source deployer \
             --network testnet)
           echo "Factory Contract Address: $FACTORY_ID"
