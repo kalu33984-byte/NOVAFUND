@@ -333,6 +333,16 @@ export default function App() {
       return;
     }
 
+    const campaign = campaigns.find(c => c.contractAddress === campaignAddress);
+    if (campaign) {
+      const now = BigInt(Math.floor(Date.now() / 1000));
+      if (now >= campaign.deadline) {
+        setTxStatus('error');
+        setTxError('Campaign deadline has passed. Contributions are closed.');
+        return;
+      }
+    }
+
     // Check balance
     if (BigInt(amount) > BigInt(tokenBalance)) {
       setTxStatus('error');
@@ -978,14 +988,14 @@ export default function App() {
                                     ...contributionAmounts,
                                     [camp.contractAddress]: e.target.value
                                   })}
-                                  disabled={!walletConnected}
+                                  disabled={!walletConnected || isExpired}
                                   placeholder="Amount (TOK)"
                                   className="form-input text-mono"
                                   style={{ padding: '8px 12px', fontSize: '13px', flex: '1' }}
                                 />
                                 <button
                                   onClick={() => handleContribute(camp.contractAddress)}
-                                  disabled={!walletConnected}
+                                  disabled={!walletConnected || isExpired}
                                   className="btn-primary"
                                   style={{ padding: '8px 18px', fontSize: '13px', whiteSpace: 'nowrap' }}
                                 >
